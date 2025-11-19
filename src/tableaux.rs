@@ -8,6 +8,7 @@ pub enum Formula {
     Negation(Rc<Formula>),
 }
 
+#[derive(Debug)]
 pub enum Decomposition {
     Alpha(Rc<Formula>, Rc<Formula>),
     Beta(Rc<Formula>, Rc<Formula>),
@@ -45,7 +46,7 @@ pub fn decompose(formula: &Rc<Formula>) -> Option<Decomposition> {
             Or => Beta(Rc::clone(l), Rc::clone(r)),
             Implies => Beta(Rc::new(Formula::Negation(Rc::clone(l))), Rc::clone(r)),
             ImpliedBy => Beta(Rc::new(Formula::Negation(Rc::clone(r))), Rc::clone(l)),
-            Iff => Beta(
+            Iff => Alpha(
                 Rc::new(Formula::Connective(Implies, Rc::clone(r), Rc::clone(l))),
                 Rc::new(Formula::Connective(Implies, Rc::clone(l), Rc::clone(r))),
             ),
@@ -83,7 +84,6 @@ pub fn decompose(formula: &Rc<Formula>) -> Option<Decomposition> {
 
 /// Returns true if the clause is satisfiable
 pub fn tableaux(clause: &mut Vec<Rc<Formula>>) -> bool {
-    let mut res = false;
     let mut is_leaf = true;
     for i in 0..clause.len() {
         if let Some(d) = decompose(&clause[i]) {
@@ -91,30 +91,46 @@ pub fn tableaux(clause: &mut Vec<Rc<Formula>>) -> bool {
             is_leaf = false;
             match d {
                 Decomposition::Alpha(l, r) => {
-                    let pop =
-                        if !clause.contains(&l) { clause.push(l); 1 } else { 0 } +
-                        if !clause.contains(&r) { clause.push(r); 1 } else { 0 };
-                    res |= tableaux(clause);
-                    for _ in 0..pop {
-                        clause.pop();
+                    let len = clause.len();
+                    if !clause.contains(&l) { clause.push(l) };
+                    if !clause.contains(&r) { clause.push(r) };
+                    if tableaux(clause) {
+                        return true;
                     }
+                    while clause.len() > len { clause.pop(); }
                 }
                 Decomposition::Beta(l, r) => {
-                    if !clause.contains(&l) {
+                    let push = !clause.contains(&l);
+                    if push {
                         clause.push(l);
-                        res |= tableaux(clause);
+                    };
+                    if tableaux(clause) {
+                        return true;
+                    }
+                    if push {
                         clause.pop();
                     }
-                    if !clause.contains(&r) {
+
+                    let push = !clause.contains(&r);
+                    if push {
                         clause.push(r);
-                        res |= tableaux(clause);
+                    };
+                    if tableaux(clause) {
+                        return true;
+                    }
+                    if push {
                         clause.pop();
                     }
                 }
                 Decomposition::Single(f) => {
-                    if !clause.contains(&f) {
+                    let push = !clause.contains(&f);
+                    if push {
                         clause.push(f);
-                        res |= tableaux(clause);
+                    };
+                    if tableaux(clause) {
+                        return true;
+                    }
+                    if push {
                         clause.pop();
                     }
                 }
@@ -138,5 +154,5 @@ pub fn tableaux(clause: &mut Vec<Rc<Formula>>) -> bool {
         return true;
     }
 
-    res
+    false
 }

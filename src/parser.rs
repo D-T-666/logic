@@ -25,7 +25,7 @@ pub enum ParseError {
 
 #[derive(Default)]
 pub struct Parser {
-    variables: Vec<String>,
+    pub variables: Vec<String>,
     stack: Vec<Node>,
 }
 
